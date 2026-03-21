@@ -1,0 +1,46 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+| =========                 |                                                 |
+| \\      /  F ield         | OpenFOAM: The Open Source CFD Toolbox           |
+|  \\    /   O peration     | Version:  2312                                  |
+|   \\  /    A nd           | Website:  www.openfoam.com                      |
+|    \\/     M anipulation  |                                                 |
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    object      sampleDict;
+}
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
+
+functions
+{
+    sample1
+    {
+        type            surfaces;
+        libs            ("libsampling.so");
+        
+        interpolationScheme cellPoint;
+        surfaceFormat   csv;
+        
+        surfaces
+        (
+            z_mid_plane
+            {
+                type            plane;
+                planeType       pointAndNormal;
+                pointAndNormalDict
+                {
+                    point   (0.5 0.25 0.05); // center of domain
+                    normal  (0 0 1);
+                }
+                interpolate     true;
+            }
+        );
+        
+        fields (p_rgh T U k epsilon);
+    }
+}
+
+// ************************************************************************* //
