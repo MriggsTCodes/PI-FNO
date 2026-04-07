@@ -143,6 +143,8 @@ def load_openfoam_data(filepath='pinn_training_data.csv'):
             
     try:
         df = pd.read_csv(filepath)
+        if 'Iteration' in df.columns:
+            df = df[df['Iteration'] == 500]
         print(f"Loaded {len(df)} points from {filepath}")
         
         # Extract columns matching OpenFOAM export
@@ -460,6 +462,8 @@ def train(args):
             
     try:
         df = pd.read_csv(filepath)
+        if 'Iteration' in df.columns:
+            df = df[df['Iteration'] == 500]
         mid_x = args.dim_x / 2.0
         tol = 0.01
         df_mid = df[(df['x'] > mid_x - tol) & (df['x'] < mid_x + tol)].sort_values('y')

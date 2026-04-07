@@ -4,8 +4,10 @@ import pandas as pd
 import numpy as np
 import sys
 
-def vtp_to_csv(vtp_file, csv_file):
-    print(f"Reading {vtp_file}...")
+import os
+
+def vtp_to_df(vtp_file, iteration):
+    print(f"Reading {vtp_file} (Iteration: {iteration})...")
     
     # Read the VTP file
     reader = vtk.vtkXMLPolyDataReader()
@@ -20,6 +22,9 @@ def vtp_to_csv(vtp_file, csv_file):
     
     # We only need x and y for the 2D PINN
     df = df[['x', 'y']]
+    
+    # Add iteration column
+    df['Iteration'] = iteration
     
     # Extract point data arrays (T, p_rgh, U, k, epsilon)
     point_data = data.GetPointData()
@@ -45,11 +50,34 @@ def vtp_to_csv(vtp_file, csv_file):
     
     # Drop duplicates if any (due to triangulation in OpenFOAM sampling)
     df = df.drop_duplicates(subset=['x', 'y']).reset_index(drop=True)
+    return df
+
+def compile_all_iterations(base_folder, max_iter, csv_file):
+    print(f"Extracting dataset for the converged iteration ({max_iter})...")
     
-    print(f"Extracted {len(df)} unique data points.")
-    print(f"Saving to {csv_file}...")
-    df.to_csv(csv_file, index=False)
-    print("Done!")
+    # Create or overwrite the file with header first
+    header_written = False
+    total_rows = 0
+    
+    for i in [max_iter]:
+        vtp_file = os.path.join(base_folder, str(i), "z_mid_plane.vtp")
+        if os.path.exists(vtp_file):
+            df = vtp_to_df(vtp_file, i)
+            total_rows += len(df)
+            
+            # Reorder columns to have Iteration first
+            cols = ['Iteration'] + [c for c in df.columns if c != 'Iteration']
+            df = df[cols]
+            
+            # Append to CSV
+            df.to_csv(csv_file, mode='a', header=not header_written, index=False)
+            header_written = True
+        else:
+            print(f"Warning: {vtp_file} missing, skipping.")
+            
+    print(f"Done! Extracted a total of {total_rows} data points across all iterations.")
+    print(f"Dataset saved to {csv_file}")
 
 if __name__ == "__main__":
-    vtp_to_csv("postProcessing/sample1/500/z_mid_plane.vtp", "pinn_training_data.csv")
+    compile_all_iterations("postProcessing/sample1", 500, "pinn_training_data_500.csv")
+
