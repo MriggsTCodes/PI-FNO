@@ -144,8 +144,11 @@ def load_openfoam_data(filepath='pinn_training_data.csv'):
     try:
         df = pd.read_csv(filepath)
         if 'Iteration' in df.columns:
-            df = df[df['Iteration'] == 500]
-        print(f"Loaded {len(df)} points from {filepath}")
+            final_iter = df['Iteration'].max()
+            df = df[df['Iteration'] == final_iter]
+            print(f"Extracted {len(df)} points from final Iteration {final_iter}")
+        else:
+            print(f"Loaded {len(df)} points from {filepath}")
         
         # Extract columns matching OpenFOAM export
         x_raw = torch.tensor(df['x'].values, dtype=torch.float32).unsqueeze(1)
@@ -463,7 +466,7 @@ def train(args):
     try:
         df = pd.read_csv(filepath)
         if 'Iteration' in df.columns:
-            df = df[df['Iteration'] == 500]
+            df = df[df['Iteration'] == df['Iteration'].max()]
         mid_x = args.dim_x / 2.0
         tol = 0.01
         df_mid = df[(df['x'] > mid_x - tol) & (df['x'] < mid_x + tol)].sort_values('y')

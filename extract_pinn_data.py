@@ -53,13 +53,13 @@ def vtp_to_df(vtp_file, iteration):
     return df
 
 def compile_all_iterations(base_folder, max_iter, csv_file):
-    print(f"Extracting dataset for the converged iteration ({max_iter})...")
+    print(f"Compiling dataset from iteration 1 to {max_iter}...")
     
     # Create or overwrite the file with header first
     header_written = False
     total_rows = 0
     
-    for i in [max_iter]:
+    for i in range(1, max_iter + 1):
         vtp_file = os.path.join(base_folder, str(i), "z_mid_plane.vtp")
         if os.path.exists(vtp_file):
             df = vtp_to_df(vtp_file, i)
@@ -79,5 +79,5 @@ def compile_all_iterations(base_folder, max_iter, csv_file):
     print(f"Dataset saved to {csv_file}")
 
 if __name__ == "__main__":
-    compile_all_iterations("postProcessing/sample1", 500, "pinn_training_data_500.csv")
+    compile_all_iterations("postProcessing/sample1", 500, "pinn_training_data_all_iters.csv")
 
