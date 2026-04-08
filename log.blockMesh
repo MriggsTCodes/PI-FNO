@@ -1,0 +1,131 @@
+/*---------------------------------------------------------------------------*\
+| =========                 |                                                 |
+| \\      /  F ield         | OpenFOAM: The Open Source CFD Toolbox           |
+|  \\    /   O peration     | Version:  2312                                  |
+|   \\  /    A nd           | Website:  www.openfoam.com                      |
+|    \\/     M anipulation  |                                                 |
+\*---------------------------------------------------------------------------*/
+Build  : _9a9aeb73-20260127 OPENFOAM=2312 patch=260127 version=2312
+Arch   : "LSB;label=32;scalar=64"
+Exec   : blockMesh
+Date   : Apr 08 2026
+Time   : 18:14:27
+Host   : Acer
+PID    : 2509
+I/O    : uncollated
+Case   : /mnt/e/Openfoam/BTP_SIM_1
+nProcs : 1
+trapFpe: Floating point exception trapping enabled (FOAM_SIGFPE).
+fileModificationChecking : Monitoring run-time modified files using timeStampMaster (fileModificationSkew 5, maxFileModificationPolls 20)
+allowSystemOperations : Allowing user-supplied system call operations
+
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
+Create time
+
+--> FOAM Warning : 
+    From virtual Foam::Istream& Foam::ISstream::read(Foam::word&)
+    in file db/IOstreams/Sstreams/ISstream.C at line 899
+    Reading "system/controlDict" at line 49
+    Missing 1 closing ')' while parsing
+
+libs(
+
+--> FOAM Warning :
+    Reading "system/controlDict" at line 49
+    Too many closing ')' ... was a ';' forgotten?
+--> FOAM Warning : 
+    From virtual Foam::Istream& Foam::ISstream::read(Foam::word&)
+    in file db/IOstreams/Sstreams/ISstream.C at line 899
+    Reading "system/controlDict" at line 53
+    Missing 1 closing ')' while parsing
+
+fields(p_rgh
+
+--> FOAM Warning :
+    Reading "system/controlDict" at line 53
+    Too many closing ')' ... was a ';' forgotten?
+--> FOAM Warning :
+    Reading "system/controlDict" at line 54
+    Too many closing '}' ... was a ';' forgotten?
+--> FOAM Warning : 
+    From virtual Foam::Istream& Foam::ISstream::read(Foam::word&)
+    in file db/IOstreams/Sstreams/ISstream.C at line 899
+    Reading "system/controlDict" at line 58
+    Missing 1 closing ')' while parsing
+
+libs(
+
+--> FOAM Warning :
+    Reading "system/controlDict" at line 58
+    Too many closing ')' ... was a ';' forgotten?
+--> FOAM Warning : 
+    From virtual Foam::Istream& Foam::ISstream::read(Foam::word&)
+    in file db/IOstreams/Sstreams/ISstream.C at line 899
+    Reading "system/controlDict" at line 63
+    Missing 1 closing ')' while parsing
+
+surfaces(z_mid_plane
+
+--> FOAM Warning : 
+    From virtual Foam::Istream& Foam::ISstream::read(Foam::word&)
+    in file db/IOstreams/Sstreams/ISstream.C at line 899
+    Reading "system/controlDict" at line 67
+    Missing 1 closing ')' while parsing
+
+point(0.5
+
+--> FOAM Warning :
+    Reading "system/controlDict" at line 67
+    Too many closing ')' ... was a ';' forgotten?
+--> FOAM Warning : 
+    From virtual Foam::Istream& Foam::ISstream::read(Foam::word&)
+    in file db/IOstreams/Sstreams/ISstream.C at line 899
+    Reading "system/controlDict" at line 68
+    Missing 1 closing ')' while parsing
+
+normal(0
+
+--> FOAM Warning :
+    Reading "system/controlDict" at line 68
+    Too many closing ')' ... was a ';' forgotten?
+--> FOAM Warning :
+    Reading "system/controlDict" at line 69
+    Too many closing '}' ... was a ';' forgotten?
+--> FOAM Warning :
+    Reading "system/controlDict" at line 71
+    Too many closing '}' ... was a ';' forgotten?
+--> FOAM Warning :
+    Reading "system/controlDict" at line 71
+    Too many closing ')' ... was a ';' forgotten?
+--> FOAM Warning : 
+    From virtual Foam::Istream& Foam::ISstream::read(Foam::word&)
+    in file db/IOstreams/Sstreams/ISstream.C at line 899
+    Reading "system/controlDict" at line 73
+    Missing 1 closing ')' while parsing
+
+fields(p_rgh
+
+--> FOAM Warning :
+    Reading "system/controlDict" at line 73
+    Too many closing ')' ... was a ';' forgotten?
+--> FOAM Warning :
+    Reading "system/controlDict" at line 74
+    Too many closing '}' ... was a ';' forgotten?
+--> FOAM Warning :
+    Reading "system/controlDict" at line 75
+    Too many closing '}' ... was a ';' forgotten?
+--> FOAM Warning :
+    Reading "system/controlDict" at line 78
+    Imbalanced brackets
+
+
+--> FOAM FATAL IO ERROR: (openfoam-2312 patch=260127)
+"ill defined primitiveEntry starting at keyword 'libs(' on line 49 and ending at line 78"
+
+file: system/controlDict at line 78.
+
+    From void Foam::primitiveEntry::readEntry(const Foam::dictionary&, Foam::Istream&)
+    in file db/dictionary/primitiveEntry/primitiveEntryIO.C at line 243.
+
+FOAM exiting
+
