@@ -52,17 +52,37 @@ def vtp_to_df(vtp_file, iteration):
     df = df.drop_duplicates(subset=['x', 'y']).reset_index(drop=True)
     return df
 
-def compile_all_iterations(base_folder, max_iter, csv_file):
-    print(f"Compiling dataset from iteration 1 to {max_iter}...")
+def compile_all_iterations(base_folder, csv_file):
+    print(f"Compiling dataset from {base_folder}...")
     
     # Create or overwrite the file with header first
     header_written = False
     total_rows = 0
     
-    for i in range(1, max_iter + 1):
-        vtp_file = os.path.join(base_folder, str(i), "z_mid_plane.vtp")
+    if not os.path.exists(base_folder):
+        print(f"Error: Base directory '{base_folder}' not found.")
+        return
+        
+    # Dynamically find all iteration folders
+    # Filter for valid numeric folder names, and sort them numerically
+    iterations = []
+    for folder in os.listdir(base_folder):
+        try:
+            float(folder)
+            iterations.append(folder)
+        except ValueError:
+            pass
+            
+    # Sort numerically
+    iterations.sort(key=float)
+    
+    for i_str in iterations:
+        # Cast to int if it's a whole number for cleaner display/storage
+        i_val = int(float(i_str)) if float(i_str).is_integer() else float(i_str)
+        
+        vtp_file = os.path.join(base_folder, i_str, "z_mid_plane.vtp")
         if os.path.exists(vtp_file):
-            df = vtp_to_df(vtp_file, i)
+            df = vtp_to_df(vtp_file, i_val)
             total_rows += len(df)
             
             # Reorder columns to have Iteration first
@@ -75,9 +95,9 @@ def compile_all_iterations(base_folder, max_iter, csv_file):
         else:
             print(f"Warning: {vtp_file} missing, skipping.")
             
-    print(f"Done! Extracted a total of {total_rows} data points across all iterations.")
+    print(f"Done! Extracted a total of {total_rows} data points across {len(iterations)} iterations.")
     print(f"Dataset saved to {csv_file}")
 
 if __name__ == "__main__":
-    compile_all_iterations("postProcessing/sample1", 500, "pinn_training_data_all_iters.csv")
+    compile_all_iterations("postProcessing/sample1", "pinn_training_data_all_iters.csv")
 
