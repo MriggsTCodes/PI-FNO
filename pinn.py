@@ -5,12 +5,15 @@ import pandas as pd # type: ignore
 import argparse
 import matplotlib.pyplot as plt
 import os
+import datetime
 
 # Check device
 device = torch.device('cuda' if torch.cuda.is_available() else 'cpu')
 print(f"Using device: {device}")
 
-OUTPUT_DIR = r"D:\!BTP\PINN_CFD_RESULTS"
+script_dir = os.path.dirname(os.path.abspath(__file__))
+timestamp = datetime.datetime.now().strftime("%Y%m%d_%H%M%S")
+OUTPUT_DIR = os.path.join(script_dir, "Results", "PINN_CFD", f"run_{timestamp}")
 os.makedirs(OUTPUT_DIR, exist_ok=True)
 
 class PINN_2D(nn.Module):
@@ -275,11 +278,16 @@ def train(args):
     y_walls_bot = (torch.ones((num_bc, 1)) * -1.0).requires_grad_(True).to(device)
 
     epochs = args.epochs
+    patience = args.patience
+    min_delta = args.min_delta
     
     # Track losses for plotting
     history_total = []
     history_phys = []
     history_data = []
+
+    best_loss = float('inf')
+    patience_counter = 0
 
     for epoch in range(epochs):
         optimizer.zero_grad()
@@ -361,6 +369,18 @@ def train(args):
         if epoch % 100 == 0:
             current_lr = optimizer.param_groups[0]['lr']
             print(f"Epoch {epoch:5d} | LR: {current_lr:.2e} | Total: {loss.item():.4e} | Phys: {loss_physics.item():.4e} | Data: {loss_data.item():.4e}")
+
+        # Early stopping check (Relative tolerance)
+        if loss.item() < best_loss * (1.0 - min_delta):
+            best_loss = loss.item()
+            patience_counter = 0
+        else:
+            patience_counter += 1
+            
+        if patience_counter >= patience:
+            print(f"\nConvergence reached! Early stopping triggered at epoch {epoch}.")
+            print(f"Loss hasn't improved by more than {min_delta*100}% for {patience} consecutive epochs.")
+            break
 
     print("Training finished!")
     
@@ -523,10 +543,30 @@ if __name__ == '__main__':
     parser.add_argument('--dim_x', type=float, default=1.0, help='Domain length in x-direction')
     parser.add_argument('--dim_y', type=float, default=0.5, help='Domain width in y-direction') # Reverted to correct 0.5 height
     parser.add_argument('--u_inlet', type=float, default=1.0, help='Inlet velocity in x-direction') # Updated to 1.0 based on 0.orig/U
-    parser.add_argument('--data', type=str, default='pinn_training_data.csv', help='Path to OpenFOAM CSV data (x, y, u, v, p, T)') # Set default to our CSV
+    parser.add_argument('--data', type=str, default='pinn_training_data_all_iters.csv', help='Path to OpenFOAM CSV data (x, y, u, v, p, T)') # Set default to match extraction script output
     parser.add_argument('--epochs', type=int, default=10000, help='Number of training epochs')
+    parser.add_argument('--patience', type=int, default=500, help='Number of epochs to wait for improvement before early stopping')
+    parser.add_argument('--min_delta', type=float, default=0.005, help='Minimum relative change in loss to qualify as an improvement for early stopping (e.g. 0.01 for 1 percent)')
     parser.add_argument('--lambda_data', type=float, default=100.0, help='Weight for the data-driven loss')
     parser.add_argument('--lambda_bc', type=float, default=100.0, help='Weight for the boundary condition loss')
     
     args = parser.parse_args()
+    
+    # Execute extract_pinn_data.py first
+    print("--- Running Data Extraction ---")
+    import subprocess
+    import sys
+    
+    script_dir = os.path.dirname(os.path.abspath(__file__))
+    extract_script = os.path.join(script_dir, 'extract_pinn_data.py')
+    
+    if os.path.exists(extract_script):
+        try:
+            subprocess.run([sys.executable, extract_script], cwd=script_dir, check=True)
+            print("Data extraction completed successfully.\n")
+        except subprocess.CalledProcessError as e:
+            print(f"Error during data extraction: {e}\n")
+    else:
+        print(f"Extraction script not found at {extract_script}\n")
+        
     train(args)

@@ -55,6 +55,9 @@ def vtp_to_df(vtp_file, iteration):
 def compile_all_iterations(base_folder, csv_file):
     print(f"Compiling dataset from {base_folder}...")
     
+    if os.path.exists(csv_file):
+        os.remove(csv_file)
+        
     # Create or overwrite the file with header first
     header_written = False
     total_rows = 0
