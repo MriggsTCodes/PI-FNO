@@ -358,6 +358,10 @@ def train(args):
         loss = loss_physics + args.lambda_data * loss_data + args.lambda_bc * loss_bc
         
         loss.backward()
+        
+        # Clip gradients to prevent massive jumps in the loss landscape
+        torch.nn.utils.clip_grad_norm_(model.parameters(), max_norm=1.0)
+        
         optimizer.step()
         scheduler.step()
         
@@ -370,7 +374,7 @@ def train(args):
             current_lr = optimizer.param_groups[0]['lr']
             print(f"Epoch {epoch:5d} | LR: {current_lr:.2e} | Total: {loss.item():.4e} | Phys: {loss_physics.item():.4e} | Data: {loss_data.item():.4e}")
 
-        # Early stopping check (Relative tolerance)
+        #Early stopping check (Relative tolerance)
         if loss.item() < best_loss * (1.0 - min_delta):
             best_loss = loss.item()
             patience_counter = 0
@@ -545,7 +549,7 @@ if __name__ == '__main__':
     parser.add_argument('--u_inlet', type=float, default=1.0, help='Inlet velocity in x-direction') # Updated to 1.0 based on 0.orig/U
     parser.add_argument('--data', type=str, default='pinn_training_data_all_iters.csv', help='Path to OpenFOAM CSV data (x, y, u, v, p, T)') # Set default to match extraction script output
     parser.add_argument('--epochs', type=int, default=10000, help='Number of training epochs')
-    parser.add_argument('--patience', type=int, default=500, help='Number of epochs to wait for improvement before early stopping')
+    parser.add_argument('--patience', type=int, default=1000, help='Number of epochs to wait for improvement before early stopping')
     parser.add_argument('--min_delta', type=float, default=0.005, help='Minimum relative change in loss to qualify as an improvement for early stopping (e.g. 0.01 for 1 percent)')
     parser.add_argument('--lambda_data', type=float, default=100.0, help='Weight for the data-driven loss')
     parser.add_argument('--lambda_bc', type=float, default=100.0, help='Weight for the boundary condition loss')
