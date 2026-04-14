@@ -222,14 +222,15 @@ def generate_synthetic_data(num_points=1000, length=1.0, width=0.1, u_inlet=0.5)
 def train(args):
     # Physics parameters (Water around room temp example)
     rho = 1000.0   # kg/m^3
-    mu = 0.001     # Pa.s
+    # Define mu as a learnable parameter, initialized to zero
+    mu = torch.nn.Parameter(torch.tensor([0.0], dtype=torch.float32, device=device, requires_grad=True))
     cp = 4184.0    # J/(kg.K)
     k = 0.6        # W/(m.K)
     
     # Model architecture: Input (x,y) -> Hidden layers -> Output (u,v,p,T)
     layers = [2, 256, 256, 256, 256, 4]
     model = PINN_2D(layers).to(device)
-    optimizer = torch.optim.Adam(model.parameters(), lr=5e-3)
+    optimizer = torch.optim.Adam(list(model.parameters()) + [mu], lr=5e-3)
     scheduler = torch.optim.lr_scheduler.ExponentialLR(optimizer, gamma=0.9995)
     
     # Load CFD Training Data
@@ -372,7 +373,7 @@ def train(args):
         
         if epoch % 100 == 0:
             current_lr = optimizer.param_groups[0]['lr']
-            print(f"Epoch {epoch:5d} | LR: {current_lr:.2e} | Total: {loss.item():.4e} | Phys: {loss_physics.item():.4e} | Data: {loss_data.item():.4e}")
+            print(f"Epoch {epoch:5d} | LR: {current_lr:.2e} | Loss: {loss.item():.4e} | Discovered mu: {mu.item():.6f}")
 
         #Early stopping check (Relative tolerance)
         if loss.item() < best_loss * (1.0 - min_delta):
@@ -541,6 +542,7 @@ def train(args):
     print(f"Outputs: u = {u_out.item():.4f}, v = {v_out.item():.4f}, p = {p_out.item():.4f}, T = {T_out.item():.4f}")
     print(f"Temperature Gradients: dT/dx = {grad_T_x.item():.4e}, dT/dy = {grad_T_y.item():.4e}")
     print(f"Pressure Gradients: dp/dx = {grad_p_x.item():.4e}, dp/dy = {grad_p_y.item():.4e}")
+    print(f"Final Discovered Viscosity (mu): {mu.item():.6f}")
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description='2D Laminar Flow PINN with OpenFOAM data')
