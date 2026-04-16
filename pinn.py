@@ -269,7 +269,10 @@ def train(args):
     # Setup domain collocation points for physics loss evaluating
     num_colloc = 15000
     x_colloc = (torch.rand(num_colloc, 1) * 2.0 - 1.0).to(device)
-    y_colloc = (torch.rand(num_colloc, 1) * 2.0 - 1.0).to(device)
+    # Uniform sampling misses the razor-thin friction boundary layers.
+    # We use a fractional exponent to heavily crowd the collocation points against the walls (y=1 and y=-1).
+    y_uni = torch.rand(num_colloc, 1) * 2.0 - 1.0
+    y_colloc = (torch.sign(y_uni) * torch.abs(y_uni)**(1.0/3.0)).to(device)
 
     # Setup boundary points on the [-1, 1] domain
     num_bc = 2000
