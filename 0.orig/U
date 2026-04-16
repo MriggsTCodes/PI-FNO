@@ -22,8 +22,15 @@ boundaryField
 {
     inlet
     {
-        type            fixedValue;
-        value           uniform (1 0 0);
+        // Modern OpenFOAM v2312 syntax for mathematical expressions
+        type            uniformFixedValue;
+        uniformValue
+        {
+            type            expression;
+            // Realistic laminar velocity (0.02 m/s). 
+            // The tanh() function keeps 99% of the inlet perfectly flat, but zeroes out exactly at the walls to prevent the singularity!
+            expression      "vector( 0.02 * tanh(1000.0 * pos().y()) * tanh(1000.0 * (0.2 - pos().y())), 0.0, 0.0 )";
+        }
     }
 
     outlet

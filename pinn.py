@@ -118,9 +118,15 @@ def physics_loss(model, x, y, rho, mu, cp, k, scales):
     mom_scale = rho * U**2 / L
     e2 = (rho * (u * u_x + v * u_y) + rho * p_x - mu * (u_xx + u_yy)) / mom_scale
     
-    # y-momentum (Navier-Stokes)
-    e3 = (rho * (u * v_x + v * v_y) + rho * p_y - mu * (v_xx + v_yy)) / mom_scale
+    # y-momentum (Navier-Stokes with Boussinesq Buoyancy)
+    beta = 0.003
+    T_ref = 300.0
     
+    # Buoyancy force acting upwards due to hot fluid: + rho * 9.81 * beta * (T - T_ref)
+    # Moving it to the left side of the zero-residual equation (LHS - RHS = 0) becomes negative
+    buoyancy_y = - rho * 9.81 * beta * (T - T_ref)
+    
+    e3 = (rho * (u * v_x + v * v_y) + rho * p_y - mu * (v_xx + v_yy) + buoyancy_y) / mom_scale
     # Energy Equation
     energy_scale = rho * cp * U * delta_T / L
     e4 = (rho * cp * (u * T_x + v * T_y) - k * (T_xx + T_yy)) / energy_scale
@@ -222,16 +228,19 @@ def generate_synthetic_data(num_points=1000, length=1.0, width=0.1, u_inlet=0.5)
 def train(args):
     # Physics parameters (Water around room temp example)
     rho = 1000.0   # kg/m^3
-    # Define mu as a learnable parameter, initialized to zero
-    mu = torch.nn.Parameter(torch.tensor([0.0], dtype=torch.float32, device=device, requires_grad=True))
+    # Define mu as a learnable parameter, initialized to a small positive value
+    mu = torch.nn.Parameter(torch.tensor([0.001], dtype=torch.float32, device=device, requires_grad=True))
     cp = 4184.0    # J/(kg.K)
     k = 0.6        # W/(m.K)
     
     # Model architecture: Input (x,y) -> Hidden layers -> Output (u,v,p,T)
     layers = [2, 256, 256, 256, 256, 4]
     model = PINN_2D(layers).to(device)
-    optimizer = torch.optim.Adam(list(model.parameters()) + [mu], lr=5e-3)
-    scheduler = torch.optim.lr_scheduler.ExponentialLR(optimizer, gamma=0.9995)
+    optimizer = torch.optim.Adam([
+        {'params': model.parameters(), 'lr': 5e-3},
+        {'params': [mu], 'lr': 1e-3}  # Sped up mutliplier so it reaches 0.01 before decay freezes it
+    ])
+    scheduler = torch.optim.lr_scheduler.ExponentialLR(optimizer, gamma=0.999)
     
     # Load CFD Training Data
     x_data = y_data = u_data = v_data = p_data = T_data = scales = None
@@ -294,7 +303,8 @@ def train(args):
         optimizer.zero_grad()
         
         # 1. Physics Loss on collocation points
-        loss_physics, T_x, T_y, p_x, p_y = physics_loss(model, x_colloc, y_colloc, rho, mu, cp, k, scales)
+        # Apply torch.abs(mu) so viscosity is strictly positive (prevents negative diffusion)
+        loss_physics, T_x, T_y, p_x, p_y = physics_loss(model, x_colloc, y_colloc, rho, torch.abs(mu), cp, k, scales)
         
         # 2. Data Loss on OpenFOAM / CFD nodes
         u_pred, v_pred, p_pred, T_pred = model(x_data, y_data)
@@ -339,9 +349,8 @@ def train(args):
         # Top Wall
         u_wt, v_wt, p_wt, T_wt = model(x_walls_top, y_walls_top)
         p_wt_y = compute_gradient(p_wt, y_walls_top)
-        # T = 350K. If T_max is 350 and T_min is 300, then T_norm is 1.0. 
-        # If dataset varies, it's (350 - T_min) / (T_max - T_min)
-        T_wt_target = (350.0 - scales['T_min']) / (scales['T_max'] - scales['T_min'])
+        # T = 302K based on updated CFD settings
+        T_wt_target = (302.0 - scales['T_min']) / (scales['T_max'] - scales['T_min'])
         loss_bc += mse_bc(u_wt, torch.zeros_like(u_wt)) + \
                    mse_bc(v_wt, torch.zeros_like(v_wt)) + \
                    mse_bc(p_wt_y, torch.zeros_like(p_wt_y)) + \
@@ -350,7 +359,7 @@ def train(args):
         # Bottom Wall
         u_wb, v_wb, p_wb, T_wb = model(x_walls_bot, y_walls_bot)
         p_wb_y = compute_gradient(p_wb, y_walls_bot)
-        T_wb_target = (350.0 - scales['T_min']) / (scales['T_max'] - scales['T_min'])
+        T_wb_target = (302.0 - scales['T_min']) / (scales['T_max'] - scales['T_min'])
         loss_bc += mse_bc(u_wb, torch.zeros_like(u_wb)) + \
                    mse_bc(v_wb, torch.zeros_like(v_wb)) + \
                    mse_bc(p_wb_y, torch.zeros_like(p_wb_y)) + \
@@ -361,7 +370,7 @@ def train(args):
         loss.backward()
         
         # Clip gradients to prevent massive jumps in the loss landscape
-        torch.nn.utils.clip_grad_norm_(model.parameters(), max_norm=1.0)
+        torch.nn.utils.clip_grad_norm_(model.parameters(), max_norm=10.0)
         
         optimizer.step()
         scheduler.step()
@@ -547,11 +556,11 @@ def train(args):
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description='2D Laminar Flow PINN with OpenFOAM data')
     parser.add_argument('--dim_x', type=float, default=1.0, help='Domain length in x-direction')
-    parser.add_argument('--dim_y', type=float, default=0.5, help='Domain width in y-direction') # Reverted to correct 0.5 height
-    parser.add_argument('--u_inlet', type=float, default=1.0, help='Inlet velocity in x-direction') # Updated to 1.0 based on 0.orig/U
+    parser.add_argument('--dim_y', type=float, default=0.2, help='Domain width in y-direction') # Reverted to correct 0.2 height
+    parser.add_argument('--u_inlet', type=float, default=0.02, help='Inlet velocity in x-direction') # Updated to 0.02 based on 0.orig/U
     parser.add_argument('--data', type=str, default='pinn_training_data_all_iters.csv', help='Path to OpenFOAM CSV data (x, y, u, v, p, T)') # Set default to match extraction script output
     parser.add_argument('--epochs', type=int, default=10000, help='Number of training epochs')
-    parser.add_argument('--patience', type=int, default=1000, help='Number of epochs to wait for improvement before early stopping')
+    parser.add_argument('--patience', type=int, default=500, help='Number of epochs to wait for improvement before early stopping')
     parser.add_argument('--min_delta', type=float, default=0.005, help='Minimum relative change in loss to qualify as an improvement for early stopping (e.g. 0.01 for 1 percent)')
     parser.add_argument('--lambda_data', type=float, default=100.0, help='Weight for the data-driven loss')
     parser.add_argument('--lambda_bc', type=float, default=100.0, help='Weight for the boundary condition loss')
