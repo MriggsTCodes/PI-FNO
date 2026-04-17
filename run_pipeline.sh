@@ -1,11 +1,17 @@
 #!/bin/bash
 cd "$(dirname "$0")" || exit 1
 
+# Remove stale CFD data so we don't accidentally train on old parameters
+if [ -f "pinn_training_data.csv" ]; then
+    echo "Deleting stale pinn_training_data.csv..."
+    rm pinn_training_data.csv
+fi
+
 echo "Starting OpenFOAM simulation..."
 ./Allrun
 
 if [ $? -eq 0 ]; then
-    echo "Simulation completed successfully. Starting PINN..."
+    echo "Simulation completed successfully. Starting PINN extraction..."
     
     # Try to activate the virtual environment if it exists
     if [ -f "venv/bin/activate" ]; then
@@ -14,7 +20,11 @@ if [ $? -eq 0 ]; then
         source venv/Scripts/activate
     fi
 
-    # Run the python script
+    # Extract the fresh OpenFOAM CFD data into a new csv
+    python extract_pinn_data.py
+    
+    echo "Starting PINN training..."
+    # Run the python training script
     python pinn.py
 else
     echo "OpenFOAM simulation failed. Skipping PINN training."
