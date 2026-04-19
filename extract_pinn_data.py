@@ -66,18 +66,12 @@ def compile_all_iterations(base_folder, csv_file):
         print(f"Error: Base directory '{base_folder}' not found.")
         return
         
-    # Dynamically find all iteration folders
-    # Filter for valid numeric folder names, and sort them numerically
-    iterations = []
-    for folder in os.listdir(base_folder):
-        try:
-            float(folder)
-            iterations.append(folder)
-        except ValueError:
-            pass
-            
-    # Sort numerically
-    iterations.sort(key=float)
+    # Only store data from the 500th iteration
+    iterations = ["500"]
+    if "500" not in os.listdir(base_folder):
+        print(f"Error: Iteration 500 not found in {base_folder}.")
+        return
+
     
     for i_str in iterations:
         # Cast to int if it's a whole number for cleaner display/storage
