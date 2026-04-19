@@ -450,8 +450,9 @@ def train(args):
     axs[0, 0].set_title('Velocity Magnitude (m/s)')
     axs[0, 0].set_aspect('equal')
     
-    # Temperature plot
-    c2 = axs[0, 1].contourf(X, Y, T_grid, levels=50, cmap='hot')
+    # Temperature plot — use fixed levels to avoid auto-scaling micro-Kelvin noise
+    T_levels = np.linspace(T_grid.min() - 1.0, T_grid.max() + 1.0, 50)
+    c2 = axs[0, 1].contourf(X, Y, T_grid, levels=T_levels, cmap='hot')
     fig.colorbar(c2, ax=axs[0, 1])
     axs[0, 1].set_title('Temperature (K)')
     axs[0, 1].set_aspect('equal')
