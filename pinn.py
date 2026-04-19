@@ -238,7 +238,7 @@ def train(args):
     model = PINN_2D(layers).to(device)
     optimizer = torch.optim.Adam([
         {'params': model.parameters(), 'lr': 5e-3},
-        {'params': [mu], 'lr': 1e-3}  # Sped up mutliplier so it reaches 0.01 before decay freezes it
+        {'params': [mu], 'lr': 5e-4}  # Slower than network LR to prevent overshoot past true value
     ])
     scheduler = torch.optim.lr_scheduler.ExponentialLR(optimizer, gamma=0.999)
     
@@ -368,7 +368,7 @@ def train(args):
                    mse_bc(p_wb_y, torch.zeros_like(p_wb_y)) + \
                    mse_bc(T_wb, torch.ones_like(T_wb) * T_wb_target)
 
-        loss = loss_physics + args.lambda_data * loss_data + args.lambda_bc * loss_bc
+        loss = 10.0 * loss_physics + args.lambda_data * loss_data + args.lambda_bc * loss_bc
         
         loss.backward()
         
