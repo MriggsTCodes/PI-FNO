@@ -110,17 +110,20 @@ def physics_loss(model, x, y, rho, mu, cp, k, scales):
     L = scales['x_max'] - scales['x_min']
     U = scales['u_max']
     delta_T = scales['T_max'] - scales['T_min'] if (scales['T_max'] - scales['T_min']) > 0 else 50.0
+    beta = 0.003
+    T_ref = 300.0
     
     # Mass conservation (Continuity equation: du/dx + dv/dy = 0)
     e1 = (u_x + v_y) / (U / L)
     
     # x-momentum (Navier-Stokes)
-    mom_scale = rho * U**2 / L
+    # Use buoyancy-aware scale: in buoyancy-dominated flows (Ri>>1), the buoyancy force
+    # far exceeds inertial forces. Using max() prevents buoyancy from having O(100) residuals.
+    buoy_force_scale = rho * 9.81 * beta * delta_T  # Characteristic buoyancy force
+    mom_scale = max(rho * U**2 / L, buoy_force_scale)
     e2 = (rho * (u * u_x + v * u_y) + rho * p_x - mu * (u_xx + u_yy)) / mom_scale
     
     # y-momentum (Navier-Stokes with Boussinesq Buoyancy)
-    beta = 0.003
-    T_ref = 300.0
     
     # Buoyancy force acting upwards due to hot fluid: + rho * 9.81 * beta * (T - T_ref)
     # Moving it to the left side of the zero-residual equation (LHS - RHS = 0) becomes negative
@@ -228,8 +231,9 @@ def generate_synthetic_data(num_points=1000, length=1.0, width=0.1, u_inlet=0.5)
 def train(args):
     # Physics parameters (Water around room temp example)
     rho = 1000.0   # kg/m^3
-    # Define mu as a learnable parameter, initialized to a small positive value
-    mu = torch.nn.Parameter(torch.tensor([0.001], dtype=torch.float32, device=device, requires_grad=True))
+    # Log-parameterization: mu = exp(log_mu) guarantees positivity with smooth gradients
+    # Initialize: exp(-6.9078) ≈ 0.001 Pa·s (true value is 0.01, i.e. log(0.01) = -4.605)
+    log_mu = torch.nn.Parameter(torch.tensor([np.log(0.001)], dtype=torch.float32, device=device))
     cp = 4184.0    # J/(kg.K)
     k = 0.6        # W/(m.K)
     
@@ -238,7 +242,7 @@ def train(args):
     model = PINN_2D(layers).to(device)
     optimizer = torch.optim.Adam([
         {'params': model.parameters(), 'lr': 5e-3},
-        {'params': [mu], 'lr': 5e-4}  # Slower than network LR to prevent overshoot past true value
+        {'params': [log_mu], 'lr': 0.04}  # Compensates for 3000-epoch warm-up decay
     ])
     scheduler = torch.optim.lr_scheduler.ExponentialLR(optimizer, gamma=0.999)
     
@@ -305,9 +309,19 @@ def train(args):
     for epoch in range(epochs):
         optimizer.zero_grad()
         
+        # Warm-up: freeze log_mu for first 3000 epochs so network learns the field first.
+        # Only then start discovering viscosity from the well-converged velocity field.
+        warmup_epochs = 3000
+        if epoch < warmup_epochs:
+            log_mu.requires_grad_(False)
+        elif epoch == warmup_epochs:
+            log_mu.requires_grad_(True)
+            print(f"\n--- Warm-up complete. Enabling viscosity discovery (current mu={torch.exp(log_mu).item():.6f}) ---\n")
+        
         # 1. Physics Loss on collocation points
-        # Apply torch.abs(mu) so viscosity is strictly positive (prevents negative diffusion)
-        loss_physics, T_x, T_y, p_x, p_y = physics_loss(model, x_colloc, y_colloc, rho, torch.abs(mu), cp, k, scales)
+        # mu = exp(log_mu) ensures strictly positive viscosity with smooth gradients
+        mu = torch.exp(log_mu)
+        loss_physics, T_x, T_y, p_x, p_y = physics_loss(model, x_colloc, y_colloc, rho, mu, cp, k, scales)
         
         # 2. Data Loss on OpenFOAM / CFD nodes
         u_pred, v_pred, p_pred, T_pred = model(x_data, y_data)
@@ -368,7 +382,7 @@ def train(args):
                    mse_bc(p_wb_y, torch.zeros_like(p_wb_y)) + \
                    mse_bc(T_wb, torch.ones_like(T_wb) * T_wb_target)
 
-        loss = 10.0 * loss_physics + args.lambda_data * loss_data + args.lambda_bc * loss_bc
+        loss = loss_physics + args.lambda_data * loss_data + args.lambda_bc * loss_bc
         
         loss.backward()
         
@@ -385,7 +399,7 @@ def train(args):
         
         if epoch % 100 == 0:
             current_lr = optimizer.param_groups[0]['lr']
-            print(f"Epoch {epoch:5d} | LR: {current_lr:.2e} | Loss: {loss.item():.4e} | Discovered mu: {mu.item():.6f}")
+            print(f"Epoch {epoch:5d} | LR: {current_lr:.2e} | Loss: {loss.item():.4e} | Discovered mu: {torch.exp(log_mu).item():.6f}")
 
         #Early stopping check (Relative tolerance)
         if loss.item() < best_loss * (1.0 - min_delta):
@@ -555,7 +569,7 @@ def train(args):
     print(f"Outputs: u = {u_out.item():.4f}, v = {v_out.item():.4f}, p = {p_out.item():.4f}, T = {T_out.item():.4f}")
     print(f"Temperature Gradients: dT/dx = {grad_T_x.item():.4e}, dT/dy = {grad_T_y.item():.4e}")
     print(f"Pressure Gradients: dp/dx = {grad_p_x.item():.4e}, dp/dy = {grad_p_y.item():.4e}")
-    print(f"Final Discovered Viscosity (mu): {mu.item():.6f}")
+    print(f"Final Discovered Viscosity (mu): {torch.exp(log_mu).item():.6f}")
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description='2D Laminar Flow PINN with OpenFOAM data')
