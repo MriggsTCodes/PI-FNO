@@ -570,6 +570,30 @@ def train(args):
     print(f"Temperature Gradients: dT/dx = {grad_T_x.item():.4e}, dT/dy = {grad_T_y.item():.4e}")
     print(f"Pressure Gradients: dp/dx = {grad_p_x.item():.4e}, dp/dy = {grad_p_y.item():.4e}")
     print(f"Final Discovered Viscosity (mu): {torch.exp(log_mu).item():.6f}")
+    
+    # ── Inference speed benchmark ──────────────────────────────────────
+    print("\n--- Inference Speed Benchmark ---")
+    import time
+    model.eval()
+    n_queries = 1000
+    # Warm-up (ensures CUDA kernels are loaded)
+    with torch.no_grad():
+        for _ in range(10):
+            _ = model(x_norm, y_norm)
+    if device.type == 'cuda':
+        torch.cuda.synchronize()
+    
+    t0 = time.perf_counter()
+    with torch.no_grad():
+        for _ in range(n_queries):
+            _ = model(x_norm, y_norm)
+    if device.type == 'cuda':
+        torch.cuda.synchronize()
+    t1 = time.perf_counter()
+    
+    mean_ms = (t1 - t0) / n_queries * 1000.0
+    print(f"Single-point inference: {mean_ms:.4f} ms  (mean over {n_queries} queries)")
+    print(f"Throughput: {n_queries / (t1 - t0):.0f} queries/sec")
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description='2D Laminar Flow PINN with OpenFOAM data')
