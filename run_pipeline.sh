@@ -8,7 +8,7 @@ if [ -f "pinn_training_data.csv" ]; then
 fi
 
 echo "Starting OpenFOAM simulation..."
-./Allrun
+bash Allrun
 
 if [ $? -eq 0 ]; then
     echo "Simulation completed successfully. Starting PINN extraction..."
