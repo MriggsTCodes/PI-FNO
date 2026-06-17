@@ -600,7 +600,7 @@ if __name__ == '__main__':
     parser.add_argument('--dim_x', type=float, default=1.0, help='Domain length in x-direction')
     parser.add_argument('--dim_y', type=float, default=0.2, help='Domain width in y-direction') # Reverted to correct 0.2 height
     parser.add_argument('--u_inlet', type=float, default=0.02, help='Inlet velocity in x-direction') # Updated to 0.02 based on 0.orig/U
-    parser.add_argument('--data', type=str, default='pinn_training_data_all_iters.csv', help='Path to OpenFOAM CSV data (x, y, u, v, p, T)') # Set default to match extraction script output
+    parser.add_argument('--data', type=str, default='pinn_training_data_last_iteration.csv', help='Path to OpenFOAM CSV data (x, y, u, v, p, T)') # Set default to match extraction script output
     parser.add_argument('--epochs', type=int, default=10000, help='Number of training epochs')
     parser.add_argument('--patience', type=int, default=500, help='Number of epochs to wait for improvement before early stopping')
     parser.add_argument('--min_delta', type=float, default=0.005, help='Minimum relative change in loss to qualify as an improvement for early stopping (e.g. 0.01 for 1 percent)')
