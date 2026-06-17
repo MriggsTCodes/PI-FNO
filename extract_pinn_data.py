@@ -96,5 +96,5 @@ def compile_all_iterations(base_folder, csv_file):
     print(f"Dataset saved to {csv_file}")
 
 if __name__ == "__main__":
-    compile_all_iterations("postProcessing/sample1", "pinn_training_data_all_iters.csv")
+    compile_all_iterations("postProcessing/sample1", "pinn_training_data_last_iteration.csv")
 
