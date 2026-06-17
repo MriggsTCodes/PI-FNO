@@ -2,9 +2,9 @@
 cd "$(dirname "$0")" || exit 1
 
 # Remove stale CFD data so we don't accidentally train on old parameters
-if [ -f "pinn_training_data.csv" ]; then
-    echo "Deleting stale pinn_training_data.csv..."
-    rm pinn_training_data.csv
+if [ -f "pinn_training_data_last_iteration.csv" ]; then
+    echo "Deleting stale pinn_training_data_last_iteration.csv..."
+    rm pinn_training_data_last_iteration.csv
 fi
 
 echo "Starting OpenFOAM simulation..."
