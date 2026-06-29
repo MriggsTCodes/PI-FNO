@@ -27,7 +27,7 @@ boundaryField {
 
   topAndBottom {
     type fixedValue;
-    value uniform 302;
+    value uniform 305;
   }
 
   frontAndBack { type empty; }

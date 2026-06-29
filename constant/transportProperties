@@ -16,8 +16,8 @@ FoamFile
 
 transportModel Newtonian;
 
-// Laminar viscosity
-nu              1e-05;
+// Laminar viscosity (Synthetic Fluid)
+nu              2e-04;
 
 // Thermal expansion coefficient
 beta            3e-03;
@@ -26,7 +26,7 @@ beta            3e-03;
 TRef            300;
 
 // Laminar Prandtl number
-Pr              0.7;
+Pr              1.0;
 
 // Turbulent Prandtl number
 Prt             0.85;
